@@ -1,0 +1,93 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Beauty Duty Salon &amp; Bridal Studio</title>
+<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Mukta:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--wine:#6d0f3d;--rose:#d81b60;--blush:#fdeaf1;--gold:#e9b85a;--ink:#3a1226}
+*{box-sizing:border-box}body{margin:0;font:16px/1.55 Mukta,sans-serif;background:var(--blush);color:var(--ink)}
+header{background:radial-gradient(circle at 80% 0,#a0195a,#3d0622);color:#fff;text-align:center;padding:18px 10px 8px}
+h1{font:54px/1.1 'Great Vibes',cursive;color:var(--gold);margin:0}h2{font:38px 'Great Vibes',cursive;color:var(--wine);margin:8px 0}
+nav{position:sticky;top:0;z-index:2;display:flex;overflow-x:auto;background:var(--wine)}
+nav a{color:#fff;padding:12px 14px;white-space:nowrap;text-decoration:none}nav a.on{background:var(--rose)}
+main{max-width:640px;margin:auto;padding:14px}
+.row{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed #d9a3bb;padding:8px 0}
+.box{background:#fff;border-radius:22px 6px;border:1px solid var(--gold);padding:14px;margin:12px 0}
+b.p{color:var(--rose);white-space:nowrap}
+input,select,button,textarea{font:inherit;width:100%;padding:11px;margin:5px 0;border:1px solid #c98aa5;border-radius:10px}
+button{background:var(--rose);color:#fff;border:0;cursor:pointer;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.grid button{font-size:30px;height:70px;transition:transform .25s}.grid button.open{background:#fff;transform:rotateY(180deg) scaleX(-1)}
+#q{min-height:3em;font-size:19px;transition:opacity .5s}
+.petal{position:fixed;top:-30px;pointer-events:none;animation:fall 11s linear infinite;opacity:.7}
+@keyframes fall{to{transform:translate(40px,110vh) rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.petal{display:none}}
+</style></head><body>
+<header><h1>Beauty Duty</h1><div>Salon &amp; Bridal Studio</div><p id="q"></p></header>
+<nav id="nav"></nav><main id="m"></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const URL_='PASTE_SUPABASE_URL', KEY='PASTE_SUPABASE_ANON_KEY';
+const db=URL_.startsWith('http')?supabase.createClient(URL_,KEY):null;
+const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const when=d=>new Date(d).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'});
+const pages=['Home','Services','Combos','Offers','Games','Account','Contact','Owner'];
+let items=[],user=null,admin=false;
+const val=id=>$('#'+id).value.trim();
+function check(r){if(r.error){alert(r.error.message);throw r.error}return r.data}
+const list=a=>a.map(i=>`<div class="row"><div>${esc(i.title)}<br><small>${esc(i.details)}</small></div><b class="p">${i.price?'₹'+esc(i.price):''}</b></div>`).join('');
+const of=k=>items.filter(i=>i.kind===k);
+const V={
+Home:()=>`<h2>Pamper yourself</h2><p>Look beautiful, feel confident.</p><div class="box"><h2>Today's offers</h2>${list(of('Offer'))}</div><div class="box">Earn 1 point for every ₹10 you spend and 10 points per game each day. Reach 1000 points for a small gift 🎁</div><a href="#Account"><button>Join or sign in</button></a>`,
+Services:()=>['Skin','Hands & feet','Hair'].map(k=>`<div class="box"><h2>${k}</h2>${list(of(k))}</div>`).join(''),
+Combos:()=>`<h2>Combo offers</h2>`+of('Combo').map(i=>`<div class="box">${list([i])}</div>`).join(''),
+Offers:()=>`<h2>Special offers</h2><div class="box">${list(of('Offer'))||'New offers coming soon.'}</div>`,
+Contact:()=>`<h2>Visit us</h2><div class="box">Near Pandian Nagar bus stop, Theppakulam, Madurai<br>+91 90806 84129</div><a href="tel:+919080684129"><button>Call us</button></a><a href="https://wa.me/919080684129"><button>WhatsApp us</button></a><a href="https://www.google.com/maps/search/?api=1&query=Pandian+Nagar+bus+stop+Theppakulam+Madurai"><button>Get directions</button></a>`,
+Games:()=>`<h2>Mind games</h2><p>${user?'Win to get 10 points per game, once a day.':'Sign in to earn points.'}</p><div class="box">Find the pairs<div class="grid" id="g"></div></div><div class="box">Quick maths: get 5 correct<p id="mq"></p><input id="ma" type="number"><button id="mb">Check answer</button></div>`,
+Account:()=>user?`<div id="me">Loading…</div><button id="out">Log out</button>`:`<div class="box"><h2>Sign in</h2><input id="e" type="email" placeholder="Email"><input id="pw" type="password" placeholder="Password (6+ characters)"><button id="in">Sign in</button></div><div class="box"><h2>New here?</h2><p>Fill the email and password above, then:</p><input id="n" placeholder="Name"><input id="ph" inputmode="numeric" placeholder="10-digit mobile number"><button id="up">Create account</button></div>`,
+Owner:()=>!admin?`<div class="box"><h2>Owner login</h2>${user?'This account is not the owner. Log out first.':'<input id="e" type="email" placeholder="Owner email"><input id="pw" type="password" placeholder="Password"><button id="in">Sign in</button>'}</div>`:`
+<div class="box"><h2>Add a visit</h2><input id="vp" inputmode="numeric" placeholder="Mobile number"><input id="vn" placeholder="Name"><input id="vs" placeholder="Services taken"><input id="va" type="number" placeholder="Amount ₹"><button id="av">Save visit</button></div>
+<div class="box"><h2>Add or edit offer / price</h2><select id="eid"><option value="">New item</option>${items.map(i=>`<option value="${i.id}">${esc(i.kind+': '+i.title)}</option>`).join('')}</select><select id="ek">${['Offer','Combo','Skin','Hands & feet','Hair'].map(k=>`<option>${k}</option>`).join('')}</select><input id="et" placeholder="Title"><textarea id="ed" placeholder="Details"></textarea><input id="ep" placeholder="Price"><button id="sv">Save</button><button id="rm">Delete</button></div>
+<div class="box"><h2>Customers</h2><input id="find" placeholder="Search name or number"><div id="cl">Loading…</div></div><button id="out">Log out</button>`};
+
+function games(){
+ const icons=[...'💄💅🌸👑💄💅🌸👑'].length?['💄','💅','🌸','👑','💄','💅','🌸','👑'].sort(()=>Math.random()-.5):[];
+ let a=null,busy=false,done=0;
+ const win=async g=>{if(!user)return alert('Well played! Sign in to earn points.');const ok=check(await db.rpc('claim_game',{g}));alert(ok?'+10 points!':'Well played! Today\'s points for this game are already taken.')};
+ icons.forEach(x=>{const b=document.createElement('button');b.textContent='?';b.onclick=()=>{
+  if(busy||b.className)return;b.className='open';b.textContent=x;
+  if(!a){a=b;return}
+  if(a.textContent===x){a=null;if(++done===4)win('memory')}else{busy=true;setTimeout(()=>{for(const c of [a,b]){c.className='';c.textContent='?'}a=null;busy=false},700)}};$('#g').append(b)});
+ let x,y,score=0;const next=()=>{x=12+Math.random()*30|0;y=3+Math.random()*9|0;$('#mq').textContent=`${x} × ${y} = ?   (${score}/5)`;$('#ma').value=''};next();
+ $('#mb').onclick=()=>{if(+val('ma')===x*y)score++;else score=0;if(score===5){score=0;win('maths')}next()};
+}
+async function account(){
+ const d=check(await db.rpc('me'));if(!d){$('#me').textContent='Owner account. Open the Owner page.';return}
+ $('#me').innerHTML=`<h2>Hi ${esc(d.name)}</h2>`+(!d.verified?'<div class="box">Show your mobile number at the parlour. Points and visit history appear after we confirm it.</div>':`<div class="box"><b class="p">${d.points} points</b><progress max="1000" value="${d.points}" style="width:100%"></progress>${d.points>=1000?'🎁 Your gift is ready. Collect it on your next visit.':1000-d.points+' more for a gift'}</div><div class="box"><h2>My visits</h2>${(d.visits||[]).map(v=>`<div class="row"><div>${esc(v.services)}<br><small>${when(v.at)}</small></div><b class="p">₹${v.amount}</b></div>`).join('')||'No visits yet.'}</div>`);
+}
+async function owner(){
+ const [c,v,p]=await Promise.all([db.from('customers').select().order('created_at',{ascending:false}),db.from('visits').select().order('at',{ascending:false}),db.from('profiles').select()]).then(r=>r.map(check));
+ const draw=()=>{const f=val('find').toLowerCase();$('#cl').innerHTML=c.filter(x=>(x.name+x.phone).toLowerCase().includes(f)).map(x=>{const u=p.find(q=>q.phone===x.phone),h=v.filter(q=>q.phone===x.phone);return `<details class="box"><summary>${esc(x.name)} · ${esc(x.phone)} · ${x.points} pts${x.points>=1000?' 🎁':''}${u&&!u.verified?' (to confirm)':''}</summary><p>${esc(x.email||u?.email||'No email')}<br>${u?'Online account since '+when(u.created_at):'Walk-in'} · ${h.length} visits</p>${h.map(q=>`<div class="row"><div>${esc(q.services)}<br><small>${when(q.at)}</small></div><b class="p">₹${q.amount}</b></div>`).join('')}${u&&!u.verified?`<button data-ok="${u.id}">Confirm this account</button>`:''}${x.points>=1000?`<button data-gift="${esc(x.phone)}">Gift given (-1000)</button>`:''}</details>`}).join('')||'No customers yet.'};
+ draw();$('#find').oninput=draw;
+ $('#cl').onclick=async e=>{const d=e.target.dataset;if(d.ok&&confirm('Is this really their number?'))check(await db.from('profiles').update({verified:true}).eq('id',d.ok));else if(d.gift&&confirm('Gift given?'))check(await db.rpc('give_gift',{p:d.gift}));else return;render()};
+}
+function bind(page){
+ const on=(id,f)=>{const el=$('#'+id);if(el)el.onclick=async()=>{if(!db)return alert('Connect Supabase first.');el.disabled=true;try{await f()}finally{el.disabled=false}}};
+ on('in',async()=>{check(await db.auth.signInWithPassword({email:val('e'),password:val('pw')}));await load()});
+ on('up',async()=>{const phone=val('ph');if(!val('n')||!/^\d{10}$/.test(phone))return alert('Enter your name and 10-digit number.');const r=await db.auth.signUp({email:val('e'),password:val('pw'),options:{data:{name:val('n'),phone}}});if(r.error)return alert('Could not create account. This number or email may already be registered.');await load()});
+ on('out',async()=>{await db.auth.signOut();await load()});
+ on('av',async()=>{if(!val('vn')||!val('va'))return alert('Fill name and amount.');check(await db.rpc('add_visit',{p:val('vp'),n:val('vn'),s:val('vs'),a:Math.round(+val('va'))}));alert('Visit saved');render()});
+ on('sv',async()=>{if(!val('et'))return alert('Enter a title.');const row={kind:val('ek'),title:val('et'),details:val('ed'),price:val('ep')},id=val('eid');check(id?await db.from('items').update(row).eq('id',id):await db.from('items').insert(row));alert('Saved');await load()});
+ on('rm',async()=>{if(val('eid')&&confirm('Delete this item?')){check(await db.from('items').delete().eq('id',val('eid')));await load()}});
+ if($('#eid'))$('#eid').onchange=()=>{const i=items.find(i=>i.id==val('eid'))||{kind:'Offer'};$('#ek').value=i.kind;$('#et').value=i.title||'';$('#ed').value=i.details||'';$('#ep').value=i.price||''};
+ if(page==='Games')games();
+ if(page==='Account'&&user)account();
+ if(page==='Owner'&&admin)owner();
+}
+function render(){const h=location.hash.slice(1),page=pages.includes(h)?h:'Home';$('#nav').innerHTML=pages.map(p=>`<a href="#${p}" class="${p===page?'on':''}">${p}</a>`).join('');$('#m').innerHTML=V[page]();bind(page)}
+async function load(){
+ if(db){user=(await db.auth.getSession()).data.session?.user||null;admin=user?!!(await db.rpc('is_admin')).data:false;items=(await db.from('items').select().order('id')).data||[]}
+ render();
+}
+const quotes=['Beauty begins the moment you decide to be yourself.','Take time to care for yourself. You deserve it.','A smile is the prettiest thing you can wear.','Healthy skin is a form of self-respect.','Confidence is your best makeup.','Glow from within, shine on the outside.'];
+let n=0;const quote=()=>$('#q').textContent=quotes[n++%quotes.length];quote();setInterval(quote,5000);
+for(let i=0;i<10;i++){const s=document.createElement('span');s.className='petal';s.textContent='🌸';s.style.left=Math.random()*100+'vw';s.style.animationDelay=-Math.random()*11+'s';document.body.append(s)}
+onhashchange=render;load();
+</script></body></html>
